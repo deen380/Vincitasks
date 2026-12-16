@@ -26,5 +26,6 @@ def init_db(app):
             "title TEXT NOT NULL, "
             "done INTEGER NOT NULL DEFAULT 0, "
             "priority TEXT NOT NULL DEFAULT 'normale')"
+ 
         )
         db.commit()
