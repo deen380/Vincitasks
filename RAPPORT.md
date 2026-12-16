@@ -40,7 +40,11 @@ Exécution n°3 du workflow `CI`, à l'ouverture de la PR n°4, au vert.
 
 `test_health` modifié pour attendre `"status" == "ko"`.
 
+<<<<<<< ours
 ![Exécutions du workflow : n°3 au vert, n°4 et n°5 en échec](Captures/okenkorouge.jpeg)
+=======
+![Exécutions du workflow : n°3 au vert, n°4 et n°5 en échec](Captures/test.jpeg)
+>>>>>>> theirs
 
 - Pipeline déclenché à 14 h 34 min 07, en échec à 14 h 34 min 22 : environ 15 secondes après le push.
 - Ligne des logs qui donne la cause :
@@ -56,14 +60,22 @@ Pourquoi cette durée compte : l'auteur est prévenu pendant qu'il travaille enc
 
 ### Workflow en deux jobs avec matrice (étape 10)
 
+<<<<<<< ours
 ![Graphe du workflow : Lint (ruff), puis la matrice de tests, 2 artefacts](Captures/lignedefaut.png)
+=======
+![Graphe du workflow : Lint (ruff), puis la matrice de tests, 2 artefacts](Captures/retourauvert.png)
+>>>>>>> theirs
 
 - Job `Lint (ruff)`, puis job de tests qui en dépend (`needs: lint`).
 - Tests exécutés en matrice sur Python 3.11 et 3.12.
 - Permissions limitées à `contents: read`.
 - Rapport JUnit archivé par `actions/upload-artifact@v4` avec `if: always()` : 2 artefacts par exécution, un par version de Python.
 
+<<<<<<< ours
 ![Étapes du job Tests (Python 3.11)](Captures/jobtest.png)
+=======
+![Étapes du job Tests (Python 3.11)](docs/workflow-etapes-test.png)
+>>>>>>> theirs
 
 ### Durée de `pip install` avant / après cache (étape 11)
 
@@ -72,8 +84,13 @@ Cache pip de `actions/setup-python` activé (`cache: pip`).
 | Job | Sans cache | Premier passage | Second passage |
 |---|---|---|---|
 | `lint` | 6 s | 3 s | 2 s |
+<<<<<<< ours
 | `test  | 4 s | 4 s | 3 s |
 | `test  | 4 s | 4 s | 3 s |
+=======
+| `test (3.11)` | 4 s | 4 s | 3 s |
+| `test (3.12)` | 4 s | 4 s | 3 s |
+>>>>>>> theirs
 
 - Sans cache : exécution sur `main` après la fusion de la PR n°6.
 - Premier passage (PR n°7) : « pip cache is not found », cache de 15 Mo enregistré en fin de job.
@@ -85,11 +102,19 @@ Gain d'environ une seconde par job. Le cache évite le téléchargement des paqu
 
 Trois checks exigés, et « Require branches to be up to date before merging » activé :
 
+<<<<<<< ours
 ![MES INteractions](Captures/mesinteraction.jpeg)
 
  :
 
 ![PR n°9 approuvée, checks en échec, bouton Merge grisé](Captures/pr-en-echec-bloquee.jpeg)
+=======
+![Ruleset : checks obligatoires](docs/ruleset-checks-obligatoires.jpeg)
+
+PR n°9 (`test/pr-en-echec`), avec `test_health` cassé :
+
+![PR n°9 approuvée, checks en échec, bouton Merge grisé](docs/pr-en-echec-bloquee.jpeg)
+>>>>>>> theirs
 
 La PR est approuvée, mais `Tests (Python 3.11)` échoue et `Tests (Python 3.12)` est annulé (`fail-fast` de la matrice) : le bouton « Merge pull request » est grisé. PR fermée sans fusion.
 
@@ -97,10 +122,37 @@ La PR est approuvée, mais `Tests (Python 3.11)` échoue et `Tests (Python 3.12)
 
 - Badge `CI` ajouté en haut du `README.md`.
 
+<<<<<<< ours
   ![Badge CI « passing » en haut du README](captures/badge-ci.png)
 
 - Bloc `concurrency` (`group: ci-${{ github.ref }}`, `cancel-in-progress: true`) : un nouveau commit sur une branche annule l'exécution encore en cours sur cette branche.
 
+=======
+  ![Badge CI « passing » en haut du README](docs/badge-ci.png)
+
+- Bloc `concurrency` (`group: ci-${{ github.ref }}`, `cancel-in-progress: true`) : un nouveau commit sur une branche annule l'exécution encore en cours sur cette branche.
+
+### Bonus : commits signés
+
+Signature des commits par clé SSH, configurée dans le dépôt :
+
+```bash
+git config gpg.format ssh
+git config user.signingkey ~/.ssh/id_ed25519_perso.pub
+git config commit.gpgsign true
+```
+
+La même clé publique est déclarée sur GitHub avec le type « Signing Key ».
+
+Règle « Require signed commits » activée dans le ruleset « Protection main » :
+
+![Ruleset : Require signed commits](docs/ruleset-commits-signes.png)
+
+![Commits marqués « Verified » sur main](docs/commits-verified.png)
+
+Les commits signés (`7bc1580`) et les commits de fusion créés par GitHub portent la mention « Verified ». Les commits antérieurs à la configuration n'en ont pas.
+
+>>>>>>> theirs
 ### Difficultés rencontrées
 
 - Indentation YAML perdue en copiant `ci.yml` depuis le sujet : les deux premières exécutions ont échoué en 0 s.
@@ -109,6 +161,99 @@ La PR est approuvée, mais `Tests (Python 3.11)` échoue et `Tests (Python 3.12)
 - Commit fait par erreur sur le `main` local, retrouvé dans la branche de fonctionnalité. Corrigé par un rebase.
 
 ## Jour 2 – Build, versionnement et déploiement continu
+
+### Image Docker (TP 2A, étapes 1 et 2)
+
+`Dockerfile` multi-stage sur `python:3.12-slim`, utilisateur non root (UID 10001), gunicorn sur le port 8000, `HEALTHCHECK` sur `/health`.
+
+Test en local de `vincitasks:local` (construite avec `APP_VERSION=0.0.1-local`) :
+
+| Vérification | Résultat |
+|---|---|
+| `curl /health` | `{"status":"ok","version":"0.0.1-local"}` |
+| `docker exec vt id` | `uid=10001(vincitasks) gid=10001(vincitasks)` |
+| État du `HEALTHCHECK` | `healthy` |
+
+Taille des images (`docker images`) :
+
+| Image de base | Taille |
+|---|---|
+| `python:3.12-slim` | 196 Mo |
+| `python:3.12` | 1,64 Go |
+
+L'image complète est environ 8 fois plus lourde : elle embarque des compilateurs et des outils système inutiles à l'exécution.
+
+### Publication de l'image (TP 2A, étapes 3 et 4)
+
+Workflow `CD` (`.github/workflows/cd.yml`), job `image`, permissions `contents: read` et `packages: write`. Image publiée sur `ghcr.io/clementraoult/vincitasks`.
+
+| Déclencheur | Tags publiés | Durée du job |
+|---|---|---|
+| Fusion de la PR n°14 dans `main` | `sha-40b0e88` | 42 s |
+| Tag git `v1.0.0` | `1.0.0`, `latest`, `sha-40b0e88` | 34 s, couches reprises du cache (`CACHED`) |
+
+Package public sur ghcr.io, avec les trois tags de l'image :
+
+![Package vincitasks sur ghcr.io : tags latest, 1.0.0 et sha-40b0e88](Captures/dockerfile.png)
+
+Tag git `v1.0.0`, posé sur le commit `40b0e88` :
+
+![Tag git v1.0.0 sur GitHub](Captures/dock.png)
+
+Digest de l'image `1.0.0` :
+
+```
+sha256:e789d79db3a746dc9fa6e7e4edc109b4b80053a8ac7b73a5fa446d22ed185aca
+```
+
+Différence entre un tag et un digest : un tag est un nom lisible que l'on peut déplacer d'une image à une autre, alors qu'un digest est l'empreinte du contenu de l'image et ne peut désigner que celle-là. Ici, le tag `sha-40b0e88` désignait d'abord l'image `sha256:029e698b…` construite depuis `main`, puis l'image `sha256:e789d79d…` après le push du tag `v1.0.0`.
+
+### Environnements de déploiement (TP 2B, étape 5)
+
+| Environnement | Règles de protection | Branches et tags autorisés |
+|---|---|---|
+| `recette` | aucune | `main`, `v*` |
+| `production` | Required reviewers (`deen380`, `landry-sossa`), Prevent self-review activé | `main`, `v*` |
+
+![Liste des environnements](docs/environnements-liste.png)
+
+![Configuration de l'environnement production](docs/environnement-production.png)
+
+Le motif de tag avait d'abord été saisi `V*` : il ne s'appliquait à aucun tag, les motifs étant sensibles à la casse. Corrigé en `v*`, il s'applique bien au tag `v1.0.0`.
+
+### Jobs de déploiement et processus complet (TP 2B, étapes 6 et 7)
+
+Le workflow `cd.yml` enchaîne trois jobs : `image` → `deploy-recette` → `deploy-production`. Le job `image` expose la version et la référence de l'image par digest ; les deux déploiements utilisent cette référence, puis lancent le test de fumée sur `/health`.
+
+Exécution déclenchée par la fusion de la PR n°16 (commit `d0ab98f`) :
+
+| Job | Résultat | Durée |
+|---|---|---|
+| Image (build et push) | succès | 21 s |
+| Déploiement recette | succès | 14 s |
+| Déploiement production | succès, après approbation | 13 s |
+
+Après la recette, l'exécution s'arrête et attend l'approbation de la production :
+
+![Déploiement production en attente d'approbation](docs/cd-attente-approbation.png)
+
+L'exécution a été déclenchée par `clementraoult` et approuvée par `landry-sossa` (Prevent self-review). Le déploiement en production a démarré 3 min 47 s après la fin de la recette.
+
+![Exécution terminée](docs/cd-deploiement-termine.png)
+
+Résumé écrit par le job `deploy-production`, et approbation enregistrée :
+
+![Résumé du déploiement en production et approbation](docs/cd-resume-production.png)
+
+Image déployée : `ghcr.io/clementraoult/vincitasks@sha256:eaacb5f184c12a802c34b616a18827cdd6fc6e020c7fa0e909bb09606b48e037`, version `sha-d0ab98f`.
+
+La recette et la production ont déployé le même digest.
+
+### Release automatique (TP 2B, étape 8)
+
+Le job `release` s'exécute après `deploy-production`, uniquement sur un tag (`if: startsWith(github.ref, 'refs/tags/v')`), avec la permission `contents: write`. Il crée la release GitHub avec `gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag`.
+
+Pourquoi `v1.1.0` est un incrément mineur : le champ `priorite` est une fonctionnalité ajoutée de façon rétrocompatible. Il est facultatif à la création (valeur par défaut `normale`), donc un client qui ne l'envoie pas fonctionne comme avant. Ce n'est pas un majeur, car rien de l'API existante n'est cassé, et ce n'est pas un correctif, car il s'agit d'une nouvelle fonctionnalité et non d'une correction de bug.
 
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
