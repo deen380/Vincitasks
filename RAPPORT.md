@@ -23,7 +23,7 @@ Ruleset « Protection main », statut Active, cible : branche par défaut (`main
 
 ### Preuve du refus de push direct
 
-![Push direct sur main refusé (erreur GH013)](captures/refuser.jpeg)
+![Push direct sur main refusé (erreur GH013)](Captures/refuser.jpeg)
 
 Le `git push` vers `main` est rejeté : `GH013: Repository rule violations`, « Changes must be made through a pull request ».
 
@@ -40,7 +40,7 @@ Exécution n°3 du workflow `CI`, à l'ouverture de la PR n°4, au vert.
 
 `test_health` modifié pour attendre `"status" == "ko"`.
 
-![Exécutions du workflow : n°3 au vert, n°4 et n°5 en échec](captures/okenkorouge.jpeg)
+![Exécutions du workflow : n°3 au vert, n°4 et n°5 en échec](Captures/okenkorouge.jpeg)
 
 - Pipeline déclenché à 14 h 34 min 07, en échec à 14 h 34 min 22 : environ 15 secondes après le push.
 - Ligne des logs qui donne la cause :
@@ -56,14 +56,14 @@ Pourquoi cette durée compte : l'auteur est prévenu pendant qu'il travaille enc
 
 ### Workflow en deux jobs avec matrice (étape 10)
 
-![Graphe du workflow : Lint (ruff), puis la matrice de tests, 2 artefacts](docs/workflow-graphe.png)
+![Graphe du workflow : Lint (ruff), puis la matrice de tests, 2 artefacts](Captures/lignedefaut.png)
 
 - Job `Lint (ruff)`, puis job de tests qui en dépend (`needs: lint`).
 - Tests exécutés en matrice sur Python 3.11 et 3.12.
 - Permissions limitées à `contents: read`.
 - Rapport JUnit archivé par `actions/upload-artifact@v4` avec `if: always()` : 2 artefacts par exécution, un par version de Python.
 
-![Étapes du job Tests (Python 3.11)](captures/jobtest.png)
+![Étapes du job Tests (Python 3.11)](Captures/jobtest.png)
 
 ### Durée de `pip install` avant / après cache (étape 11)
 
@@ -85,11 +85,11 @@ Gain d'environ une seconde par job. Le cache évite le téléchargement des paqu
 
 Trois checks exigés, et « Require branches to be up to date before merging » activé :
 
-![MES INteractions](captures/mesinteraction.jpeg)
+![MES INteractions](Captures/mesinteraction.jpeg)
 
  :
 
-![PR n°9 approuvée, checks en échec, bouton Merge grisé](captures/pr-en-echec-bloquee.jpeg)
+![PR n°9 approuvée, checks en échec, bouton Merge grisé](Captures/pr-en-echec-bloquee.jpeg)
 
 La PR est approuvée, mais `Tests (Python 3.11)` échoue et `Tests (Python 3.12)` est annulé (`fail-fast` de la matrice) : le bouton « Merge pull request » est grisé. PR fermée sans fusion.
 
