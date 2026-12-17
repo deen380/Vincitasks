@@ -40,7 +40,22 @@ jobs:
           build-args: APP_VERSION=${{ steps.meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          
+  deploy:
+    name: Deploy application
+    needs: image
+    environment: production
+    runs-on: ubuntu-latest
 
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy application
+        env:
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
+        run: |
+          chmod +x scripts/deploy.sh
+          ./scripts/deploy.sh
 
   deploy-recette:
     name: Déploiement recette
