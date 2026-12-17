@@ -4,7 +4,6 @@ set -euo pipefail
 ENV_NAME="$1"
 IMAGE="$2"
 
-: "${SECRET_KEY:?Erreur : SECRET_KEY non définie}"
 
 echo "Déploiement de ${IMAGE} sur ${ENV_NAME}"
 
