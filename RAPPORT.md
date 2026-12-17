@@ -244,4 +244,89 @@ Deux idées pour réduire ce temps :
 
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
+### Inventaire des secrets (étape 1)
+
+Commandes lancées à la racine du dépôt, sur la branche `securisergit` :
+
+```bash
+gitleaks git -v
+gitleaks detect -v
+bandit -r app wsgi.py
+```
+
+- `gitleaks git -v` et `gitleaks detect -v` (ancienne syntaxe) donnent le même résultat : 28 commits analysés, 1 alerte.
+- `bandit` 1.9.4 : 111 lignes analysées, 5 alertes (2 de sévérité faible, 3 de sévérité moyenne), dont 2 alertes `B105`.
+
+| Fichier et ligne | Règle (outil) | Vrai secret ou faux positif ? | Justification |
+|---|---|---|---|
+| `app/config.py:10` (commit `d9c011b`, 15/12/2026) | `generic-api-key` (gitleaks) et `B105` (bandit) | Faux positif | `STORAGE_SECRET_ACCESS_KEY = ""` : la valeur est une chaîne vide, et le champ « Secret » du rapport gitleaks est vide. Aucune clé n'est exposée. L'emplacement est cependant prévu pour en recevoir une (commentaire « TODO : sortir ces valeurs du code avant la mise en production »). |
+| `app/config.py:8` | `B105` (bandit) | Faux positif | `SECRET_KEY = ""` : chaîne vide, rien n'est exposé. Même risque latent : si la vraie clé est écrite à cet endroit, elle entrera dans l'historique Git. |
+
+La ligne 9 (`STORAGE_ACCESS_KEY_ID = ""`) n'est signalée par aucun des deux outils : la valeur est vide et son nom ne contient pas de mot sensible comme `secret`, `password` ou `token`.
+
+### Les deux outils trouvent-ils les mêmes choses ?
+
+Non. Seule la ligne `app/config.py:10` est signalée par les deux outils.
+
+| | gitleaks | bandit |
+|---|---|---|
+| Ce qu'il analyse | Le texte de tous les commits (28), quel que soit le langage | Le code Python actuel, via son arbre syntaxique |
+| Critère de détection | Motifs (expressions régulières) et entropie de la valeur | Nom de la variable (`password`, `secret`, `token`…), quelle que soit la valeur |
+| Ce qu'il cherche | Des secrets, y compris ceux supprimés depuis | Des failles dans le code |
+| Résultat ici | 1 alerte (`config.py:10`) | 5 alertes : 2 × `B105` (`config.py:8` et `config.py:10`) et 3 sans rapport avec les secrets |
+
+Pourquoi cette différence :
+
+- **Périmètre** : gitleaks lit tout l'historique et pas seulement les fichiers actuels, alors que bandit ne regarde que le code Python présent dans le dépôt.
+- **Critère** : bandit signale toute chaîne affectée à une variable dont le nom paraît sensible, même vide, d'où les deux `B105`. gitleaks s'appuie sur ses règles, ici `generic-api-key`, avec leurs propres seuils : il ne retient que la ligne 10.
+- **Objectif** : bandit est un outil d'analyse statique (SAST) qui cherche aussi des vulnérabilités, gitleaks ne cherche que des secrets. Les deux outils sont donc complémentaires.
+
+Autres alertes de bandit, hors secrets (pour information) :
+
+| Fichier et ligne | Règle | Problème |
+|---|---|---|
+| `wsgi.py:6` | `B104` | Écoute sur toutes les interfaces (`host="0.0.0.0"`), avec `debug=True` |
+| `app/routes.py:72` | `B608` | Requête SQL construite par concaténation avec `q` : risque d'injection SQL |
+| `app/routes.py:80` | `B506` | `yaml.load(..., Loader=yaml.Loader)` : peut instancier des objets arbitraires, à remplacer par `yaml.safe_load` |
+
+### Procédure de remédiation (étape 2)
+
+Hypothèse : les valeurs de `app/config.py` (clé secrète de l'application et clés d'accès au stockage) seraient **réelles**. Le dépôt étant public, un secret poussé est considéré comme compromis dès le push.
+
+**Ce qu'on fait en premier : rendre le secret inutilisable.** On le révoque ; le retirer du code ne suffit pas, car il reste dans l'historique et dans toute copie déjà faite.
+
+**Ordre des actions :**
+
+1. **Révoquer** la clé d'accès au stockage chez le fournisseur et en créer une nouvelle ; changer `SECRET_KEY` (les sessions signées avec l'ancienne valeur deviennent invalides, c'est voulu).
+2. **Stocker les nouveaux secrets hors du code** : secrets GitHub (par environnement) ou variables d'environnement, lus dans `config.py` avec `os.environ`.
+3. **Déployer** avec les nouvelles valeurs, puis vérifier que l'application fonctionne.
+4. **Rechercher un usage frauduleux** (voir ci-dessous), sur toute la période entre le commit du 15/12/2026 et la révocation.
+5. **Corriger le code** par un nouveau commit et empêcher la récidive : `.env` dans `.gitignore`, gitleaks en pré-commit et dans la CI, secret scanning et push protection de GitHub.
+6. **Documenter l'incident** : chronologie, périmètre, actions menées.
+
+**Qui prévenir :**
+
+- le binôme et le responsable de l'équipe, immédiatement ;
+- le responsable sécurité de l'organisation ;
+- le fournisseur de stockage si un abus est constaté ;
+- le DPO si des données personnelles ont pu être lues : une violation de données doit être notifiée à la CNIL dans les 72 h après sa découverte lorsqu'elle présente un risque pour les personnes (RGPD, article 33).
+
+**Comment vérifier qu'il n'y a pas eu d'usage frauduleux :**
+
+- consulter les journaux d'accès du stockage : requêtes depuis des adresses ou des agents inconnus, lectures, écritures ou suppressions en masse ;
+- contrôler les objets créés, modifiés ou supprimés, et la liste des clés actives (une clé inconnue est un signal d'alerte) ;
+- surveiller la facturation et les quotas (pic de trafic anormal) ;
+- examiner les connexions de l'application pour détecter des sessions forgées avec l'ancienne `SECRET_KEY` ;
+- regarder les forks et les clones du dépôt public (onglet Insights).
+
+**Faut-il réécrire l'historique Git ?**
+
+| | |
+|---|---|
+| Avantages | Le secret disparaît de l'historique visible. Les nouveaux clones sont propres. Les outils de scan ne le retrouvent plus dans le dépôt. |
+| Risques | Tous les identifiants de commits changent : clones, forks, PR ouvertes, tags (`v1.0.0`, `v1.1.0`) et références `sha-…` des images sont cassés. Il faut un `force push`, donc désactiver temporairement la règle « Block force pushes » du ruleset. Les commits signés sont à refaire. Toute l'équipe doit cloner à nouveau. |
+| Ce que cela ne résout pas | Le secret reste valable tant qu'il n'est pas révoqué. Cela n'efface pas les copies déjà faites (forks, clones, caches, commits encore accessibles par leur hash sur GitHub) et ne dit rien sur un usage déjà fait. |
+
+**Décision pour ce dépôt :** si les secrets étaient réels, la révocation passe avant tout et la réécriture de l'historique reste facultative, à envisager seulement si le dépôt est public et que le coût est acceptable. Ici, les valeurs sont des chaînes vides : il n'y a rien à révoquer, et on ne réécrit pas l'historique. La correction passe par un nouveau commit qui lit les valeurs dans l'environnement, avec gitleaks dans la CI pour éviter la récidive.
+
 ## Jour 4 – DAST, non-régression, performance du pipeline
