@@ -23,7 +23,7 @@ Ruleset « Protection main », statut Active, cible : branche par défaut (`main
 
 ### Preuve du refus de push direct
 
-![Push direct sur main refusé (erreur GH013)](Captures/refuser.jpeg)
+![Push direct sur main refusé (erreur GH013)](Captures/rejeter.png)
 
 Le `git push` vers `main` est rejeté : `GH013: Repository rule violations`, « Changes must be made through a pull request ».
 
@@ -40,11 +40,9 @@ Exécution n°3 du workflow `CI`, à l'ouverture de la PR n°4, au vert.
 
 `test_health` modifié pour attendre `"status" == "ko"`.
 
-<<<<<<< ours
-![Exécutions du workflow : n°3 au vert, n°4 et n°5 en échec](Captures/okenkorouge.jpeg)
-=======
-![Exécutions du workflow : n°3 au vert, n°4 et n°5 en échec](Captures/test.jpeg)
->>>>>>> theirs
+![PR « changement ok en KO » ouverte, avec le check en échec](Captures/okenkorouge.png)
+
+![Exécution n°9 en échec : le job test se termine avec le code 1](Captures/lignedefaut.png)
 
 - Pipeline déclenché à 14 h 34 min 07, en échec à 14 h 34 min 22 : environ 15 secondes après le push.
 - Ligne des logs qui donne la cause :
@@ -54,28 +52,24 @@ Exécution n°3 du workflow `CI`, à l'ouverture de la PR n°4, au vert.
   FAILED tests/test_tasks.py::test_health - AssertionError: assert 'ok' == 'ko'
   ```
 
-- Retour au vert après `git revert` (exécution n°6).
+- Retour au vert après `git revert` (exécution n°10).
+
+![Après le git revert : l'exécution n°10 repasse au vert](Captures/retourauvert.png)
 
 Pourquoi cette durée compte : l'auteur est prévenu pendant qu'il travaille encore sur le changement et corrige aussitôt, avant la revue et avant `main`.
 
 ### Workflow en deux jobs avec matrice (étape 10)
 
-<<<<<<< ours
-![Graphe du workflow : Lint (ruff), puis la matrice de tests, 2 artefacts](Captures/lignedefaut.png)
-=======
-![Graphe du workflow : Lint (ruff), puis la matrice de tests, 2 artefacts](Captures/retourauvert.png)
->>>>>>> theirs
+![Graphe du workflow : job lint (ruff), puis job test](Captures/jobtest.png)
 
 - Job `Lint (ruff)`, puis job de tests qui en dépend (`needs: lint`).
 - Tests exécutés en matrice sur Python 3.11 et 3.12.
 - Permissions limitées à `contents: read`.
 - Rapport JUnit archivé par `actions/upload-artifact@v4` avec `if: always()` : 2 artefacts par exécution, un par version de Python.
 
-<<<<<<< ours
-![Étapes du job Tests (Python 3.11)](Captures/jobtest.png)
-=======
-![Étapes du job Tests (Python 3.11)](docs/workflow-etapes-test.png)
->>>>>>> theirs
+![Artefact téléchargé depuis l'exécution : rapport-tests.zip](Captures/archivage.png)
+
+![Étapes du job Tests (Python 3.11)](Captures/workflow-etapes-test.png)
 
 ### Durée de `pip install` avant / après cache (étape 11)
 
@@ -84,13 +78,8 @@ Cache pip de `actions/setup-python` activé (`cache: pip`).
 | Job | Sans cache | Premier passage | Second passage |
 |---|---|---|---|
 | `lint` | 6 s | 3 s | 2 s |
-<<<<<<< ours
-| `test  | 4 s | 4 s | 3 s |
-| `test  | 4 s | 4 s | 3 s |
-=======
 | `test (3.11)` | 4 s | 4 s | 3 s |
 | `test (3.12)` | 4 s | 4 s | 3 s |
->>>>>>> theirs
 
 - Sans cache : exécution sur `main` après la fusion de la PR n°6.
 - Premier passage (PR n°7) : « pip cache is not found », cache de 15 Mo enregistré en fin de job.
@@ -102,19 +91,11 @@ Gain d'environ une seconde par job. Le cache évite le téléchargement des paqu
 
 Trois checks exigés, et « Require branches to be up to date before merging » activé :
 
-<<<<<<< ours
-![MES INteractions](Captures/mesinteraction.jpeg)
-
- :
-
-![PR n°9 approuvée, checks en échec, bouton Merge grisé](Captures/pr-en-echec-bloquee.jpeg)
-=======
-![Ruleset : checks obligatoires](docs/ruleset-checks-obligatoires.jpeg)
+![Ruleset : checks obligatoires](Captures/ruleset-checks-obligatoires.jpeg)
 
 PR n°9 (`test/pr-en-echec`), avec `test_health` cassé :
 
-![PR n°9 approuvée, checks en échec, bouton Merge grisé](docs/pr-en-echec-bloquee.jpeg)
->>>>>>> theirs
+![PR n°9 approuvée, checks en échec, bouton Merge grisé](Captures/pr-en-echec-bloquee.jpeg)
 
 La PR est approuvée, mais `Tests (Python 3.11)` échoue et `Tests (Python 3.12)` est annulé (`fail-fast` de la matrice) : le bouton « Merge pull request » est grisé. PR fermée sans fusion.
 
@@ -122,40 +103,17 @@ La PR est approuvée, mais `Tests (Python 3.11)` échoue et `Tests (Python 3.12)
 
 - Badge `CI` ajouté en haut du `README.md`.
 
-<<<<<<< ours
-  ![Badge CI « passing » en haut du README](captures/badge-ci.png)
+  ![Badge CI « passing » en haut du README](Captures/badge-ci.png)
 
 - Bloc `concurrency` (`group: ci-${{ github.ref }}`, `cancel-in-progress: true`) : un nouveau commit sur une branche annule l'exécution encore en cours sur cette branche.
 
-=======
-  ![Badge CI « passing » en haut du README](docs/badge-ci.png)
 
-- Bloc `concurrency` (`group: ci-${{ github.ref }}`, `cancel-in-progress: true`) : un nouveau commit sur une branche annule l'exécution encore en cours sur cette branche.
-
-### Bonus : commits signés
-
-Signature des commits par clé SSH, configurée dans le dépôt :
-
-```bash
-git config gpg.format ssh
-git config user.signingkey ~/.ssh/id_ed25519_perso.pub
-git config commit.gpgsign true
-```
-
-La même clé publique est déclarée sur GitHub avec le type « Signing Key ».
-
-Règle « Require signed commits » activée dans le ruleset « Protection main » :
-
-![Ruleset : Require signed commits](docs/ruleset-commits-signes.png)
-
-![Commits marqués « Verified » sur main](docs/commits-verified.png)
-
-Les commits signés (`7bc1580`) et les commits de fusion créés par GitHub portent la mention « Verified ». Les commits antérieurs à la configuration n'en ont pas.
-
->>>>>>> theirs
 ### Difficultés rencontrées
 
 - Indentation YAML perdue en copiant `ci.yml` depuis le sujet : les deux premières exécutions ont échoué en 0 s.
+
+  ![Historique des premières exécutions : n°1 et n°2 en échec (YAML invalide), n°3 à n°5 en échec, n°6 au vert](Captures/mesinteraction.png)
+
 - `git revert HEAD` lancé deux fois : le second a annulé le premier, il a fallu un troisième revert.
 - PR sur le pipeline impossible à approuver : `CODEOWNERS` ne désignait que l'auteur comme propriétaire de `.github/workflows/`. Corrigé par la PR n°5.
 - Commit fait par erreur sur le `main` local, retrouvé dans la branche de fonctionnalité. Corrigé par un rebase.
@@ -165,6 +123,10 @@ Les commits signés (`7bc1580`) et les commits de fusion créés par GitHub port
 ### Image Docker (TP 2A, étapes 1 et 2)
 
 `Dockerfile` multi-stage sur `python:3.12-slim`, utilisateur non root (UID 10001), gunicorn sur le port 8000, `HEALTHCHECK` sur `/health`.
+
+![Contenu du Dockerfile multi-stage](Captures/dock.png)
+
+![Dockerfile et .dockerignore commités sur la branche feat/conteneurisation](Captures/dockerfile.png)
 
 Test en local de `vincitasks:local` (construite avec `APP_VERSION=0.0.1-local`) :
 
@@ -194,11 +156,11 @@ Workflow `CD` (`.github/workflows/cd.yml`), job `image`, permissions `contents: 
 
 Package public sur ghcr.io, avec les trois tags de l'image :
 
-![Package vincitasks sur ghcr.io : tags latest, 1.0.0 et sha-40b0e88](Captures/dockerfile.png)
+<!-- À AJOUTER : capture de la page Packages sur ghcr.io (tags latest, 1.0.0, sha-...) -->
 
 Tag git `v1.0.0`, posé sur le commit `40b0e88` :
 
-![Tag git v1.0.0 sur GitHub](Captures/dock.png)
+![Tag git v1.0.0 sur GitHub](Captures/tag.png)
 
 Digest de l'image `1.0.0` :
 
@@ -215,9 +177,9 @@ Différence entre un tag et un digest : un tag est un nom lisible que l'on peut 
 | `recette` | aucune | `main`, `v*` |
 | `production` | Required reviewers (`deen380`, `landry-sossa`), Prevent self-review activé | `main`, `v*` |
 
-![Liste des environnements](docs/environnements-liste.png)
+![Liste des environnements : production (2 règles de protection) et recette (1 règle)](Captures/ruletag.png)
 
-![Configuration de l'environnement production](docs/environnement-production.png)
+![Configuration de l'environnement production](Captures/environnement-production.png)
 
 Le motif de tag avait d'abord été saisi `V*` : il ne s'appliquait à aucun tag, les motifs étant sensibles à la casse. Corrigé en `v*`, il s'applique bien au tag `v1.0.0`.
 
@@ -235,17 +197,17 @@ Exécution déclenchée par la fusion de la PR n°16 (commit `d0ab98f`) :
 
 Après la recette, l'exécution s'arrête et attend l'approbation de la production :
 
-![Déploiement production en attente d'approbation](docs/cd-attente-approbation.png)
+![Déploiement production en attente d'approbation](Captures/validationcollabo.png)
 
 L'exécution a été déclenchée par `clementraoult` et approuvée par `landry-sossa` (Prevent self-review). Le déploiement en production a démarré 3 min 47 s après la fin de la recette.
 
-![Exécution terminée](docs/cd-deploiement-termine.png)
+![Exécution terminée](Captures/cd-deploiement-termine.png)
 
 Résumé écrit par le job `deploy-production`, et approbation enregistrée :
 
-![Résumé du déploiement en production et approbation](docs/cd-resume-production.png)
+![Résumé du déploiement en production et approbation](Captures/cd-resume-production.png)
 
-Image déployée : `ghcr.io/clementraoult/vincitasks@sha256:eaacb5f184c12a802c34b616a18827cdd6fc6e020c7fa0e909bb09606b48e037`, version `sha-d0ab98f`.
+Image déployée : `ghcr.io/deen380/vincitasks@sha256:eaacb5f184c12a802c34b616a18827cdd6fc6e020c7fa0e909bb09606b48e037`, version `sha-d0ab98f`.
 
 La recette et la production ont déployé le même digest.
 
@@ -253,7 +215,32 @@ La recette et la production ont déployé le même digest.
 
 Le job `release` s'exécute après `deploy-production`, uniquement sur un tag (`if: startsWith(github.ref, 'refs/tags/v')`), avec la permission `contents: write`. Il crée la release GitHub avec `gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag`.
 
+![Exécution du workflow CD sur le tag v1.1.0 : image, recette, production, puis job Release GitHub](Captures/jobrelaseauto.png)
+
+<!-- À AJOUTER : capture de la page Releases avec la release v1.1.0 -->
+
 Pourquoi `v1.1.0` est un incrément mineur : le champ `priorite` est une fonctionnalité ajoutée de façon rétrocompatible. Il est facultatif à la création (valeur par défaut `normale`), donc un client qui ne l'envoie pas fonctionne comme avant. Ce n'est pas un majeur, car rien de l'API existante n'est cassé, et ce n'est pas un correctif, car il s'agit d'une nouvelle fonctionnalité et non d'une correction de bug.
+
+### Workflow de retour arrière (TP 2C, étape 9)
+
+`.github/workflows/rollback.yml` est déclenché à la main (`workflow_dispatch`) avec une entrée obligatoire `version`. Il s'exécute dans l'environnement `production`, donc avec approbation. Il vérifie que l'image `ghcr.io/<depot>:<version>` existe (échec explicite sinon), la déploie avec `scripts/deploy.sh`, puis lance le test de fumée avec cette version.
+
+![Exécution manuelle du workflow Rollback production (environnement production)](Captures/rollback.png)
+
+### Exercice d'incident (TP 2C, étape 10)
+
+Scénario : la 1.1.0 est déclarée défectueuse par le support, retour à la 1.0.0.
+
+| Mesure | Valeur |
+|---|---|
+| Heure de la décision | 9h222 |
+| Heure du test de fumée réussi | 9h 35 |
+| Temps de restauration mesuré | 52s |
+
+Deux idées pour réduire ce temps :
+
+- Raccourcir l'attente d'approbation (relecteur d'astreinte notifié immédiatement), car c'est souvent l'étape la plus longue.
+- Garder l'ancienne version prête (image déjà tirée sur la cible, déploiement bleu/vert) pour ne plus avoir qu'à rebasculer.
 
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
