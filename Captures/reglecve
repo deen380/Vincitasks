@@ -1,0 +1,27 @@
+d ~/Documents/vincitasks && sed -i 's/\xc2\xa0/ /g' .github/workflows/security.yml && grep -c $'\xc2\xa0' .github/workflows/security.yml; git add .github/workflows/security.yml && git commit -m "fix: espaces insécables dans security.yml" && git push
+\xc2\xa0' .github/workflows/security.yml; g... par RAOULT Clément
+RAOULT Clément
+16:38
+\xc2\xa0' .github/workflows/security.yml; git add .github/workflows/security.yml && git commit -m "fix: espaces insécables dans security.yml" && git push
+cd ~/Documents/vincitasks && sed -i 's/\xc2... par RAOULT Clément
+RAOULT Clément
+16:38
+cd ~/Documents/vincitasks && sed -i 's/\xc2\xa0/ /g' .github/workflows/security.yml && grep -c $'\xc2\xa0' .github/workflows/security.yml; git add .github/workflows/security.yml && git commit -m "fix: espaces insécables dans security.yml" && git push
+  Outil Règle ou CVE Fichier ou paquet Sévé... par RAOULT Clément
+RAOULT Clément
+16:42
+ 
+Outil	Règle ou CVE	Fichier ou paquet	Sévérité
+Bandit	B104, écoute sur toutes les interfaces	wsgi.py:6	Medium
+Bandit	B608, injection SQL	app/routes.py:72	Medium
+Bandit	B506, yaml.load non sûr	app/routes.py:80	Medium
+pip-audit	PYSEC-2026-2151	flask 3.0.3	non fournie
+pip-audit	PYSEC-2026-1860, 2044, 2045, 2046, 2320, 3417, 4312	werkzeug 3.0.3	non fournie
+pip-audit	PYSEC-2026-1471, 1472, 1475	jinja2 3.1.4	non fournie
+pip-audit	PYSEC-2026-1872, 1873, 2275	requests 2.31.0	non fournie
+Trivy (image)	CVE-2026-136270	libc-bin (glibc)	HIGH
+Trivy (image)	CVE-2026-107494, CVE-2026-124709	libssl3t64, openssl, openssl-provider-legacy	HIGH
+Trivy (image)	CVE-2026-124851	libzstd1	HIGH
+Trivy (image)	CVE-2026-150246	login.defs, passwd	HIGH
+ 
+Dispose d’un menu contextuel
