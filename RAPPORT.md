@@ -242,15 +242,15 @@ Problèmes détectés :
 | Trivy (image) | CVE-2026-124851 | libzstd1 | HIGH |
 | Trivy (image) | CVE-2026-150246 | login.defs, passwd | HIGH |
 
-Onglet Security › Code scanning : 17 alertes Semgrep ouvertes.
+Onglet Security › Code scanning : 17 alertes Semgrep ouvertes après cette première exécution, 14 après la fusion des corrections.
 
 ### Contrôles obligatoires (TP 3B, étape 8)
 
 Six checks exigés par le ruleset : `lint`, `test`, `Secrets (gitleaks)`, `SAST (Bandit)`, `SCA (pip-audit et Trivy)` et `Image (Trivy et SBOM)`. Semgrep reste non bloquant.
 
-Sur la PR n°36, les checks `SCA` et `Image` sont en échec : la fusion est bloquée.
+Sur la PR n°36, tant que les checks `SCA` et `Image` sont en échec, la fusion est bloquée, même avec les corrections du code :
 
-![PR n°36 : SCA et Image en échec](Captures/errortrivy.png)
+![PR n°36 : SCA et Image en échec, avant les étapes 10 et 11](Captures/errortrivy.png)
 
 ### Correction du code (TP 3C, étape 9)
 
@@ -272,14 +272,38 @@ Après correction, `12 passed` et `ruff` sans erreur :
 
 Sur la PR n°36, le check `SAST (Bandit)` passe au vert.
 
-### Reste à faire (TP 3C, étapes 10 et 11)
+### Mise à jour des dépendances (TP 3C, étape 10)
 
-| Étape | État | Ce qui manque |
+Versions choisies d'après les correctifs indiqués par pip-audit et les PR Dependabot :
+
+| Paquet | Avant | Après |
 |---|---|---|
-| 10, mise à jour des dépendances | Non fait | `requirements.txt` encore en Flask 3.0.3, Werkzeug 3.0.3, Jinja2 3.1.4 et requests 2.31.0 : le check `SCA` reste rouge. |
-| 11, image et exception documentée | Non fait | Pas de `apt-get upgrade` dans le `Dockerfile` ni de `.trivyignore` : le check `Image` reste rouge. |
+| Flask | 3.0.3 | 3.1.3 |
+| Werkzeug | 3.0.3 | 3.1.9 |
+| Jinja2 | 3.1.4 | 3.1.6 |
+| requests | 2.31.0 | 2.33.0 |
 
-La PR n°36 ne peut donc pas encore être fusionnée.
+`gunicorn` et `PyYAML` ne changent pas. Le check `SCA (pip-audit et Trivy)` passe au vert, les tests aussi.
+
+### Image et exception documentée (TP 3C, étape 11)
+
+Les 11 vulnérabilités HIGH de l'image venaient de paquets Debian déjà corrigés en amont. Elles sont appliquées par une ligne ajoutée dans l'image finale du `Dockerfile` :
+
+```dockerfile
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+```
+
+Le check `Image (Trivy et SBOM)` passe au vert. Aucune vulnérabilité ne reste sans correctif : `.trivyignore` contient donc une exception fictive, en commentaire, pour montrer le format :
+
+```
+# Identifiant   : CVE-2026-00000
+# Justification : bibliothèque présente dans l image de base, jamais appelée par l application
+# Validé par    : Clément Raoult (@clementraoult)
+# Expiration    : 2027-01-17 (30 jours maximum, règle R8)
+# CVE-2026-00000 exp:2027-01-17
+```
+
+PR n°36 : les huit checks au vert, approuvée par `clementraoult`, fusionnée le 18/12/2026. Le workflow `Security` passe aussi sur `main`.
 
 ### Matrice de conformité PSSI (TP 3C, étape 12)
 
@@ -287,11 +311,11 @@ La PR n°36 ne peut donc pas encore être fusionnée.
 |---|---|---|---|---|
 | R1 | gitleaks sur l'historique, hook pre-commit, Push protection | `security.yml`, job `secrets` (check requis) ; poste du développeur ; GitHub | Résultat du check sur chaque PR | Les secrets d'origine restent dans l'historique (révoqués). Le délai de révocation n'est pas mesuré par le pipeline. |
 | R2 | PR obligatoire avec revue d'un code owner ; approbation de l'environnement `production` | Ruleset « proteger main » ; job `deploy-production` de `cd.yml` | Historique des PR, approbation tracée dans l'exécution | Peu de relecteurs. Le workflow Rollback passe par l'approbation, mais sans PR. |
-| R3 | pip-audit, Trivy sur les fichiers et sur l'image (HIGH et CRITICAL) | `security.yml`, jobs `sca` et `image` (checks requis) | Résultat des checks, journaux des jobs | Les deux checks sont encore en échec : dépendances et image à mettre à jour (étapes 10 et 11). |
-| R4 | Bandit, bloquant à partir de la sévérité moyenne ; Semgrep en rapport | `security.yml`, jobs `bandit` (check requis) et `sast` | Résultat du check, alertes dans Security › Code scanning | Semgrep n'est pas bloquant. Les corrections sont dans la PR n°36, pas encore sur `main`. |
+| R3 | pip-audit, Trivy sur les fichiers et sur l'image (HIGH et CRITICAL) | `security.yml`, jobs `sca` et `image` (checks requis) | Résultat des checks, journaux des jobs | Une vulnérabilité publiée après la fusion n'est vue qu'à l'analyse hebdomadaire ou par Dependabot. |
+| R4 | Bandit, bloquant à partir de la sévérité moyenne ; Semgrep en rapport | `security.yml`, jobs `bandit` (check requis) et `sast` | Résultat du check, alertes dans Security › Code scanning | Semgrep n'est pas bloquant : 14 alertes restent ouvertes dans Code scanning. |
 | R5 | Analyse Trivy de l'image ; `Dockerfile` sur `python:3.12-slim` avec un utilisateur non root | `security.yml`, job `image` (check requis) | Journal du job | L'image analysée est construite dans `security.yml`, ce n'est pas celle publiée par `cd.yml`. |
 | R6 | SBOM au format CycloneDX | `security.yml`, job `image` | Artefact SBOM, conservé 90 jours | Le SBOM n'est pas attaché à la release ni à l'image publiée. |
 | R7 | `permissions: {}` puis droits job par job, `persist-credentials: false`, secret `SECRET_KEY` | Les quatre workflows | Fichiers des workflows versionnés | Aucun contrôle bloquant ne vérifie les permissions d'un nouveau workflow. |
-| R8 | **Non couverte** | | | Aucune exception documentée pour l'instant (`.trivyignore` à créer, étape 11). |
+| R8 | Format d'exception dans `.trivyignore` : identifiant, justification, validé par, expiration | Fichier versionné, modifié par PR | Historique git et revue de la PR | La durée de 30 jours et la validation ne sont pas vérifiées automatiquement. |
 | R9 | **Non couverte** | | | Proposition : analyse dynamique (OWASP ZAP baseline) de la recette, bloquante avant la production. |
 | R10 | Rétention de 90 jours fixée sur l'artefact SBOM | `security.yml`, job `image` | Artefact et journaux des exécutions | Couverte en partie : la rétention des journaux dépend du réglage du dépôt. |
